@@ -1,0 +1,75 @@
+Base utilizada: /Users/othon/Desktop/Noveno Semestre/Programacion de SBW/PSBW/PracticandoNodeExpress/ejercicio06/observaciones.sqlite
+
+========== 1. Ejemplo del PDF ==========
+Filtros: {"categoria":"flora","texto":"hojas","pagina":2,"limite":2}
+total=5 pagina=2 limite=2
+ids: [6,10]
+┌─────────┬────┬───────────┬─────────────────────────────┬──────────────┐
+│ (index) │ id │ categoria │ descripcion                 │ fecha        │
+├─────────┼────┼───────────┼─────────────────────────────┼──────────────┤
+│ 0       │ 6  │ 'flora'   │ 'Hojas secas bajo el arbol' │ '2026-10-06' │
+│ 1       │ 10 │ 'flora'   │ 'Hojas nuevas en el brote'  │ '2026-10-10' │
+└─────────┴────┴───────────┴─────────────────────────────┴──────────────┘
+
+========== 2. Primera página con valores predeterminados ==========
+Filtros: {"categoria":"flora","texto":"hojas"}
+total=5 pagina=1 limite=5
+ids: [1,4,6,10,12]
+┌─────────┬────┬───────────┬───────────────────────────────┬──────────────┐
+│ (index) │ id │ categoria │ descripcion                   │ fecha        │
+├─────────┼────┼───────────┼───────────────────────────────┼──────────────┤
+│ 0       │ 1  │ 'flora'   │ 'Hojas pequeñas en la ladera' │ '2026-10-01' │
+│ 1       │ 4  │ 'flora'   │ 'Hojas anchas cerca del rio'  │ '2026-10-04' │
+│ 2       │ 6  │ 'flora'   │ 'Hojas secas bajo el arbol'   │ '2026-10-06' │
+│ 3       │ 10 │ 'flora'   │ 'Hojas nuevas en el brote'    │ '2026-10-10' │
+│ 4       │ 12 │ 'flora'   │ 'Hojas agrupadas en el tallo' │ '2026-10-12' │
+└─────────┴────┴───────────┴───────────────────────────────┴──────────────┘
+
+========== 3. Página fuera del rango (conserva total) ==========
+Filtros: {"categoria":"flora","texto":"hojas","pagina":10,"limite":2}
+total=5 pagina=10 limite=2
+ids: []
+datos: []
+
+========== 4. Sin coincidencias ==========
+Filtros: {"categoria":"fauna","texto":"hojas"}
+total=0 pagina=1 limite=5
+ids: []
+datos: []
+
+========== 5. Solo categoría ==========
+Filtros: {"categoria":"geologia"}
+total=3 pagina=1 limite=5
+ids: [3,7,11]
+┌─────────┬────┬────────────┬───────────────────────────────┬──────────────┐
+│ (index) │ id │ categoria  │ descripcion                   │ fecha        │
+├─────────┼────┼────────────┼───────────────────────────────┼──────────────┤
+│ 0       │ 3  │ 'geologia' │ 'Roca porosa en el cauce'     │ '2026-10-03' │
+│ 1       │ 7  │ 'geologia' │ 'Sedimento fino en la orilla' │ '2026-10-07' │
+│ 2       │ 11 │ 'geologia' │ 'Fragmento de cuarzo'         │ '2026-10-11' │
+└─────────┴────┴────────────┴───────────────────────────────┴──────────────┘
+
+========== 6. Sin filtros, página 3 ==========
+Filtros: {"pagina":3,"limite":5}
+total=12 pagina=3 limite=5
+ids: [11,12]
+┌─────────┬────┬────────────┬───────────────────────────────┬──────────────┐
+│ (index) │ id │ categoria  │ descripcion                   │ fecha        │
+├─────────┼────┼────────────┼───────────────────────────────┼──────────────┤
+│ 0       │ 11 │ 'geologia' │ 'Fragmento de cuarzo'         │ '2026-10-11' │
+│ 1       │ 12 │ 'flora'    │ 'Hojas agrupadas en el tallo' │ '2026-10-12' │
+└─────────┴────┴────────────┴───────────────────────────────┴──────────────┘
+
+========== 7. Paginación inválida: pagina 0 ==========
+Filtros: {"pagina":0}
+Rechazado -> Filtros inválidos: pagina debe ser un entero mayor o igual a 1
+
+========== 8. Paginación inválida: limite 25 ==========
+Filtros: {"limite":25}
+Rechazado -> Filtros inválidos: limite debe ser un entero entre 1 y 20
+
+========== 9. Paginación inválida: decimal y texto ==========
+Filtros: {"pagina":1.5,"limite":"2"}
+Rechazado -> Filtros inválidos: pagina debe ser un entero mayor o igual a 1; limite debe ser un entero entre 1 y 20
+
+Conexión cerrada.
