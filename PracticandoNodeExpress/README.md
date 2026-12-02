@@ -258,3 +258,37 @@ Después de cada intento se consulta la tabla completa para demostrar su estado 
 **Dificultad:** distinguir entre «no encontrado» y «transición inválida», ya que en ambos casos el `UPDATE` afecta 0 filas. Se resolvió con una consulta adicional por id, que solo se ejecuta cuando no hubo cambios.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: el mapa de transiciones permitidas, el `UPDATE` condicionado por el estado anterior, la revisión de las filas afectadas con `this.changes` y la consulta que distingue los resultados. Revisé el código y comprobé la salida en la terminal.
+
+## Ejercicio 8 · Relaciones y consultas agregadas
+
+**Archivos:** `ejercicio08/constelaciones.js` (tablas, carga y `resumenConstelaciones`) y `ejercicio08/demo.js`
+**Datos iniciales:** `material_apoyo/ejercicio08/datos.json`
+**Ejecución:** `node ejercicio08/demo.js` (crea la base si no existe; puede ejecutarse varias veces)
+**Base de datos:** `ejercicio08/constelaciones.sqlite` · **Puerto:** no aplica
+
+**Modelo:**
+- `constelaciones`: `id` entero como clave primaria; `nombre` no vacío y único.
+- `estrellas`: `id` entero como clave primaria; `nombre` no vacío; `brillo_registrado` numérico y mayor o igual a 0; `constelacion_id` como clave foránea a `constelaciones.id`.
+
+Las restricciones se aplican con `NOT NULL`, `UNIQUE`, `CHECK` y `REFERENCES`.
+
+**Funcionamiento:**
+1. `PRAGMA foreign_keys = ON` se ejecuta en la conexión y se verifica con `PRAGMA foreign_keys` (debe devolver 1) antes de insertar.
+2. Las tablas se crean con `CREATE TABLE IF NOT EXISTS`, y los datos se insertan con `ON CONFLICT(id) DO NOTHING`. Así, al ejecutar de nuevo la preparación no se duplican filas, y otros errores, como `CHECK` o clave foránea, no se ocultan.
+3. `resumenConstelaciones()` usa una sola consulta con `LEFT JOIN`, `COUNT(e.id)` y `AVG(e.brillo_registrado)`, agrupada por constelación y ordenada por id. El `LEFT JOIN` conserva las constelaciones sin estrellas: `COUNT(e.id)` da 0 y `AVG` da `null`.
+4. Se intenta insertar una estrella con `constelacion_id = 999`; el error de clave foránea se captura y una consulta confirma que la fila no se guardó.
+
+**Pruebas (salidas en `evidencias/ejercicio08/`):**
+
+| Caso | Esperado | Obtenido |
+|---|---|---|
+| Claves foráneas | `PRAGMA foreign_keys = 1` | Coincide |
+| Preparación ejecutada dos veces | 3 constelaciones y 3 estrellas en ambas | Coincide |
+| Ejecución completa del script dos veces | Mismos conteos | Coincide |
+| Resumen | Orion 2 y 5; Lira 1 y 8 | Coincide |
+| Constelación vacía | Cisne 0 y `null` | Coincide |
+| Referencia inexistente | `FOREIGN KEY constraint failed`; 0 filas con id 99 | Coincide |
+
+**Dificultad:** evitar duplicados al volver a ejecutar el script sin usar `INSERT OR IGNORE`, que también ignoraría errores de validación como `CHECK`. Se resolvió con `ON CONFLICT(id) DO NOTHING`, que solo omite la fila cuando el id ya existe.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la activación y verificación de `PRAGMA foreign_keys`, el modelo con sus restricciones, la carga idempotente y la consulta agregada con `LEFT JOIN`. Revisé el código y comprobé las dos ejecuciones en la terminal.
