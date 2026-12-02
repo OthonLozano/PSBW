@@ -186,3 +186,39 @@ La función `ejecutar` envuelve `db.run` en una promesa para poder esperar cada 
 **Dificultad:** las funciones de `sqlite3` trabajan con callbacks, y había que garantizar que el `COMMIT` ocurriera solo después de todos los `INSERT` y que el `ROLLBACK` se ejecutara ante cualquier fallo. Se resolvió envolviendo `db.run` en una promesa y usando `async/await` dentro de un bloque `try/catch`. Además, como el preparador no sobrescribe bases, para repetir la prueba desde el estado inicial se prepara una base con otro nombre y se pasa su ruta al script.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la validación completa del lote antes de abrir la transacción, la secuencia BEGIN → INSERT → COMMIT con `ROLLBACK` en el `catch`, y los mensajes `[tx]` que muestran que el `INSERT` de M010 sí se ejecutó antes de que el `ROLLBACK` lo revirtiera. Revisé el código y comprobé la salida en la terminal.
+
+## Ejercicio 6 · Consultas con filtros y paginación
+
+**Archivos:** `ejercicio06/observaciones.js` (función `buscarObservaciones`) y `ejercicio06/demo.js`
+**Preparación:** `node material_apoyo/preparar.cjs 06 ejercicio06/observaciones.sqlite`
+**Ejecución:** `node ejercicio06/demo.js`
+**Base de datos:** `ejercicio06/observaciones.sqlite`, abierta en modo solo lectura · **Puerto:** no aplica
+
+**Recibe:** `buscarObservaciones(db, {categoria, texto, pagina, limite})`; todos los campos son opcionales.
+**Devuelve:** una promesa con `{total, pagina, limite, datos}`.
+
+**Validaciones:** `categoria` y `texto`, si se envían, deben ser texto no vacío. `pagina` y `limite` deben ser enteros; los valores predeterminados son 1 y 5, la página mínima es 1 y el límite va de 1 a 20. Con valores inválidos la promesa se rechaza **sin ejecutar ninguna consulta**.
+
+**Funcionamiento:**
+- `categoria` compara el valor completo (`categoria = ?`) y `texto` busca un fragmento con `descripcion LIKE ?`. Solo se agregan los filtros presentes, combinados con `AND` y siempre con parámetros.
+- Los caracteres `%` y `_` del texto se escapan (`ESCAPE '\'`) para que se busquen de forma literal.
+- Una primera consulta `COUNT(*)` obtiene el `total` de coincidencias. Una segunda consulta obtiene la página con `ORDER BY id ASC LIMIT ? OFFSET ?`, donde `OFFSET = (pagina - 1) * limite`.
+- En una página fuera del rango, `datos` es `[]`, pero `total` conserva el número real de coincidencias.
+
+**Pruebas (salida completa en `evidencias/ejercicio06/salida_demo.txt`):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Ejemplo del PDF | flora, "hojas", pág. 2, lím. 2 | total 5; ids 6 y 10 | Coincide |
+| Valores predeterminados | flora, "hojas" | total 5; pág. 1, lím. 5; ids 1, 4, 6, 10, 12 | Coincide |
+| Página fuera del rango | flora, "hojas", pág. 10, lím. 2 | total 5; `datos: []` | Coincide |
+| Sin coincidencias | fauna, "hojas" | total 0; `datos: []` | Coincide |
+| Solo categoría | geologia | total 3; ids 3, 7, 11 | Coincide |
+| Sin filtros | pág. 3, lím. 5 | total 12; ids 11 y 12 | Coincide |
+| Página inválida | pág. 0 | Rechazo | Coincide |
+| Límite inválido | lím. 25 | Rechazo | Coincide |
+| Decimal y texto | pág. 1.5, lím. `"2"` | Rechazo con dos errores | Coincide |
+
+**Dificultad:** mantener el `total` correcto en páginas fuera del rango. Si el total se calculara con las filas devueltas, una página vacía mostraría 0. Se resolvió separando el conteo (`COUNT(*)` con los mismos filtros) de la consulta paginada.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la construcción dinámica del `WHERE` solo con los filtros presentes y sus parámetros, el escape de comodines en `LIKE`, y las dos consultas (conteo y página) ejecutadas después de validar. Revisé el código y comprobé la salida en la terminal.
