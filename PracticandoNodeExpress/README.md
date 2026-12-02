@@ -152,3 +152,37 @@ Capturas de Postman y de la terminal en `evidencias/ejercicio04/`.
 **Dificultad:** demostrar el error 500 sin dejar una ruta de fallo activa en la aplicación normal. Se resolvió registrando esa ruta solo cuando existe la variable de entorno `SIMULAR_FALLO=1`.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base, la estructura en tres archivos y los casos de prueba. Lo que incorporé y cómo funciona: la clase `ErrorHttp` transporta el código HTTP; la función `leerNumero` centraliza la validación de los query params; y el middleware central traduce cualquier error a una respuesta JSON, distinguiendo los errores controlados del 500 genérico. Revisé el código y comprobé cada caso en Postman.
+
+## Ejercicio 5 · Inserción múltiple con transacción
+
+**Archivos:** `ejercicio05/lote.js` (función `insertarLote`) y `ejercicio05/demo.js` (demostración)
+**Preparación:** `node material_apoyo/preparar.cjs 05 ejercicio05/muestras.sqlite`
+**Ejecución:** `node ejercicio05/demo.js` (opcionalmente con la ruta de otra base como argumento)
+**Base de datos:** `ejercicio05/muestras.sqlite` · **Puerto:** no aplica (sin Express)
+
+**Recibe:** `insertarLote(db, muestras)`, con un arreglo de objetos `{codigo, masa_gramos}`.
+**Devuelve:** una promesa que se resuelve con `{insertadas}` si todo el lote se guarda, o se rechaza con el error de validación o el de SQLite.
+
+**Validaciones:** el lote debe ser un arreglo no vacío; cada `codigo` debe ser texto no vacío después de `trim()`; cada `masa_gramos` debe ser de tipo `number`, finito y positivo. Si alguna entrada es inválida, el lote se rechaza **antes** de iniciar la transacción, por lo que la base no se modifica.
+
+**Funcionamiento:**
+1. `BEGIN TRANSACTION`.
+2. Un `INSERT` parametrizado por muestra, ejecutados uno tras otro con `await`.
+3. `COMMIT` solo cuando todos terminaron.
+4. Si cualquier `INSERT` falla, `ROLLBACK` y se reporta el error original.
+
+La función `ejecutar` envuelve `db.run` en una promesa para poder esperar cada operación. El script muestra las filas antes y después de cada lote y cierra la conexión en `finally`, cuando todas las operaciones terminaron.
+
+**Pruebas (salida completa en `evidencias/ejercicio05/salida_demo.txt`):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Lote correcto | M011 (1.1), M012 (2.2) | COMMIT; de 2 a 4 filas | Coincide |
+| Código repetido | M010 (1.2), M001 (5) | Se ejecuta el INSERT de M010, falla UNIQUE en M001, ROLLBACK; M010 no queda guardada | Coincide |
+| Masa inválida | M020 (3), M021 (−4) | Rechazo por validación sin tocar la base; M020 tampoco se guarda | Coincide |
+| Código vacío y masa como texto | `"   "`, `"2.5"` | Rechazo con dos errores | Coincide |
+| Lote vacío | `[]` | Rechazo | Coincide |
+
+**Dificultad:** las funciones de `sqlite3` trabajan con callbacks, y había que garantizar que el `COMMIT` ocurriera solo después de todos los `INSERT` y que el `ROLLBACK` se ejecutara ante cualquier fallo. Se resolvió envolviendo `db.run` en una promesa y usando `async/await` dentro de un bloque `try/catch`. Además, como el preparador no sobrescribe bases, para repetir la prueba desde el estado inicial se prepara una base con otro nombre y se pasa su ruta al script.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la validación completa del lote antes de abrir la transacción, la secuencia BEGIN → INSERT → COMMIT con `ROLLBACK` en el `catch`, y los mensajes `[tx]` que muestran que el `INSERT` de M010 sí se ejecutó antes de que el `ROLLBACK` lo revirtiera. Revisé el código y comprobé la salida en la terminal.
