@@ -1,0 +1,68 @@
+# Practicando Node, Express y SQLite3
+
+## Ejercicio 1 · Conversión de duraciones por lote
+
+**Archivo:** `ejercicio01/app.js`
+**Ejecución:** `node ejercicio01/app.js` (desde `PracticandoNodeExpress`)
+**Puerto:** 3001 · **Base de datos:** no aplica
+
+**Recibe:** `POST /api/duraciones` con `{"segundos":[...]}`.
+**Devuelve:**
+- 200 con `resultados`: por cada entrada, en el mismo orden, `segundosOriginales`, `horas`, `minutos` y `segundos`.
+- 400 con `errores` (`indice`, `valor`, `motivo`) si algún elemento es inválido; el lote completo se rechaza.
+- 400 con `error` general si falta el arreglo, está vacío o el cuerpo no es un objeto JSON válido.
+
+**Validaciones:** cada elemento debe ser de tipo `number`, entero, dentro del rango de enteros seguros (`Number.isSafeInteger`) y mayor o igual a cero. Se validan todos los elementos antes de convertir cualquiera.
+
+**Pruebas (Postman, carpeta Ejercicio 01):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Lote válido | `{"segundos":[0,65,3661]}` | 200; 0 h 0 min 0 s, 0 h 1 min 5 s, 1 h 1 min 1 s | Coincide |
+| Arreglo vacío | `{"segundos":[]}` | 400, error general | Coincide |
+| Lote con inválidos | `{"segundos":[60,-1,"90",2.5]}` | 400, índices 1, 2 y 3, sin conversiones parciales | Coincide |
+| Límite de enteros seguros | `{"segundos":[9007199254740991,9007199254740992,null]}` | 400, índices 1 y 2 | Coincide |
+| Falta el arreglo | `{}` | 400, error general | Coincide |
+| Método incorrecto | `GET /api/duraciones` | 404 en JSON | Coincide |
+
+Capturas en `evidencias/ejercicio01/`.
+
+**Dificultad:** la primera prueba devolvió 404 porque la petición se envió con GET. La ruta solo existe para POST; al cambiar el método, la respuesta fue 200. Esto también confirmó que las rutas no definidas responden 404 en JSON.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base del ejercicio y la lista de casos de prueba. Lo que incorporé y cómo funciona: la función `obtenerMotivoInvalido` revisa en orden el tipo, que sea entero, el rango seguro y el signo; un `forEach` acumula todos los errores con su índice antes de convertir, y si hay errores se rechaza el lote completo. `convertirDuracion` obtiene las horas con `Math.floor(total / 3600)` y los minutos y segundos restantes con el operador `%`, por lo que siempre quedan entre 0 y 59. Revisé el código y comprobé cada caso en Postman.
+
+## Ejercicio 2 · Estadísticas con filtros
+
+**Archivo:** `ejercicio02/app.js`
+**Ejecución:** `node ejercicio02/app.js`
+**Puerto:** 3002 · **Base de datos:** no aplica
+
+**Recibe:** `POST /api/estadisticas` con `{"mediciones":[...],"minimo":...,"maximo":...}`; `minimo` y `maximo` son opcionales e inclusivos.
+**Devuelve:**
+- 200 con `cantidad`, `promedio` (redondeado a dos decimales, tipo number), `minimo` y `maximo` de las mediciones seleccionadas.
+- 200 con `cantidad: 0` y `promedio`, `minimo` y `maximo` en `null` si ninguna medición coincide.
+- 400 con `errores` (`campo`, `indice`, `valor`, `motivo`) si hay datos inválidos en el arreglo o en los límites.
+- 400 con `error` si `minimo` es mayor que `maximo`, o si falta el arreglo o está vacío.
+
+**Validaciones y decisiones:**
+- Cada medición y cada límite presente deben ser de tipo `number` y finitos; no se aceptan cadenas numéricas.
+- `Object.hasOwn` distingue un límite ausente (no restringe ese extremo) de uno presente pero inválido, como `null`.
+- `filter()` crea un arreglo nuevo, por lo que el arreglo recibido no se modifica.
+- Mínimo y máximo se calculan con `reduce()` en lugar de `Math.min(...arreglo)`, para no fallar con arreglos muy grandes.
+- Si no hay coincidencias, se devuelve el resultado vacío sin dividir entre cero.
+
+**Pruebas (Postman, carpeta Ejercicio02):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Ejemplo del PDF | `{"mediciones":[12,18,23,30],"minimo":15,"maximo":25}` | 200; cantidad 2, promedio 20.5, mínimo 18, máximo 23 | Coincide |
+| Sin coincidencias | `{"mediciones":[12,18,23,30],"minimo":40,"maximo":50}` | 200; cantidad 0 y `null` en los demás | Coincide |
+| Límites invertidos | `{"mediciones":[12,18,23,30],"minimo":25,"maximo":15}` | 400 | Coincide |
+| Dato de tipo incorrecto | `{"mediciones":[12,"18",null,30]}` | 400; índices 1 y 2 | Coincide |
+| Sin límites | `{"mediciones":[12,18,23,30]}` | 200; cantidad 4, promedio 20.75, mínimo 12, máximo 30 | Coincide |
+
+Capturas en `evidencias/ejercicio02/`.
+
+**Dificultad:** distinguir entre un límite ausente y un límite enviado con un valor inválido. Revisar solo si el valor es `undefined` habría permitido confundir ambos casos; se resolvió con `Object.hasOwn`, que comprueba si la propiedad existe en el cuerpo.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y los casos de prueba. Lo que incorporé y cómo funciona: `esNumeroFinito` combina `typeof` y `Number.isFinite`; primero se acumulan los errores de todo el arreglo y de los límites, después se comparan los límites entre sí, y al final se filtra y se calculan las estadísticas con `calcularEstadisticas`, que devuelve valores `null` cuando el arreglo filtrado está vacío. Revisé el código y comprobé cada caso en Postman.
