@@ -222,3 +222,39 @@ La función `ejecutar` envuelve `db.run` en una promesa para poder esperar cada 
 **Dificultad:** mantener el `total` correcto en páginas fuera del rango. Si el total se calculara con las filas devueltas, una página vacía mostraría 0. Se resolvió separando el conteo (`COUNT(*)` con los mismos filtros) de la consulta paginada.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la construcción dinámica del `WHERE` solo con los filtros presentes y sus parámetros, el escape de comodines en `LIKE`, y las dos consultas (conteo y página) ejecutadas después de validar. Revisé el código y comprobé la salida en la terminal.
+
+## Ejercicio 7 · Actualizaciones condicionadas
+
+**Archivos:** `ejercicio07/paquetes.js` (función `cambiarEstado`) y `ejercicio07/demo.js`
+**Preparación:** `node material_apoyo/preparar.cjs 07 ejercicio07/paquetes.sqlite`
+**Ejecución:** `node ejercicio07/demo.js` (opcionalmente con la ruta de otra base)
+**Base de datos:** `ejercicio07/paquetes.sqlite` · **Puerto:** no aplica
+
+**Recibe:** `cambiarEstado(db, id, nuevoEstado)`.
+**Devuelve:** una promesa con `resultado`, que puede ser `actualizado`, `no_encontrado` o `transicion_invalida`, junto con el estado actual del paquete. Con argumentos inválidos, la promesa se rechaza y se reportan todos los errores.
+
+**Validaciones:** `id` debe ser un entero positivo (de tipo number) y `nuevoEstado` debe ser `recibido`, `clasificado` o `despachado`.
+
+**Funcionamiento:**
+- Solo se permiten recibido → clasificado y clasificado → despachado. El objeto `ESTADO_ANTERIOR_REQUERIDO` indica, para cada destino, el único estado de origen válido.
+- El `UPDATE` incluye el estado anterior esperado en el `WHERE`: `UPDATE paquetes SET estado = ? WHERE id = ? AND estado = ?`. Por eso nunca se modifica un registro cuya transición no está permitida.
+- Se revisa `this.changes`: si es 1, el resultado es `actualizado`. Si es 0, una consulta distingue entre `no_encontrado` (no existe el id) y `transicion_invalida` (existe, pero el cambio no aplica: repetir, retroceder o saltar un estado).
+- Hacia `recibido` no existe ninguna transición válida, por lo que no se ejecuta el `UPDATE`.
+
+**Pruebas (salida completa en `evidencias/ejercicio07/salida_demo.txt`):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Salto de estado | id 1 → despachado | `transicion_invalida`; id 1 sigue `recibido` | Coincide |
+| Transición permitida | id 1 → clasificado | `actualizado` | Coincide |
+| Estado repetido | id 1 → clasificado | `transicion_invalida` | Coincide |
+| Retroceso | id 2 → recibido | `transicion_invalida`; id 2 sigue `clasificado` | Coincide |
+| No encontrado | id 999 | `no_encontrado` | Coincide |
+| Argumentos inválidos | id 0, `"enviado"` | Rechazo con dos errores | Coincide |
+| id como texto | `"1"` | Rechazo | Coincide |
+
+Después de cada intento se consulta la tabla completa para demostrar su estado final.
+
+**Dificultad:** distinguir entre «no encontrado» y «transición inválida», ya que en ambos casos el `UPDATE` afecta 0 filas. Se resolvió con una consulta adicional por id, que solo se ejecuta cuando no hubo cambios.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: el mapa de transiciones permitidas, el `UPDATE` condicionado por el estado anterior, la revisión de las filas afectadas con `this.changes` y la consulta que distingue los resultados. Revisé el código y comprobé la salida en la terminal.
