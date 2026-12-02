@@ -1,0 +1,119 @@
+Base utilizada: /Users/othon/Desktop/Noveno Semestre/Programacion de SBW/PSBW/PracticandoNodeExpress/ejercicio05/muestras.sqlite
+
+========== 1. Lote correcto ==========
+Lote: [{"codigo":"M011","masa_gramos":1.1},{"codigo":"M012","masa_gramos":2.2}]
+ANTES (2 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+└─────────┴────┴────────┴─────────────┘
+  [tx] BEGIN
+  [tx] INSERT M011 ejecutado (pendiente de COMMIT)
+  [tx] INSERT M012 ejecutado (pendiente de COMMIT)
+  [tx] COMMIT
+Resultado: éxito, 2 muestras insertadas
+DESPUÉS (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+
+========== 2. Lote con código repetido (UNIQUE) ==========
+Lote: [{"codigo":"M010","masa_gramos":1.2},{"codigo":"M001","masa_gramos":5}]
+ANTES (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+  [tx] BEGIN
+  [tx] INSERT M010 ejecutado (pendiente de COMMIT)
+  [tx] Error: SQLITE_CONSTRAINT: UNIQUE constraint failed: muestras.codigo
+  [tx] ROLLBACK
+Resultado: rechazado -> SQLITE_CONSTRAINT: UNIQUE constraint failed: muestras.codigo
+DESPUÉS (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+
+========== 3. Lote con masa inválida ==========
+Lote: [{"codigo":"M020","masa_gramos":3},{"codigo":"M021","masa_gramos":-4}]
+ANTES (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+Resultado: rechazado -> Lote inválido: Elemento 1: masa_gramos debe ser un número finito positivo
+DESPUÉS (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+
+========== 4. Lote con código vacío y masa como texto ==========
+Lote: [{"codigo":"   ","masa_gramos":"2.5"}]
+ANTES (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+Resultado: rechazado -> Lote inválido: Elemento 0: codigo debe ser texto no vacío; Elemento 0: masa_gramos debe ser un número finito positivo
+DESPUÉS (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+
+========== 5. Lote vacío ==========
+Lote: []
+ANTES (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+Resultado: rechazado -> Lote inválido: El lote debe ser un arreglo no vacío
+DESPUÉS (4 filas):
+┌─────────┬────┬────────┬─────────────┐
+│ (index) │ id │ codigo │ masa_gramos │
+├─────────┼────┼────────┼─────────────┤
+│ 0       │ 1  │ 'M001' │ 2.5         │
+│ 1       │ 2  │ 'M002' │ 4           │
+│ 2       │ 3  │ 'M011' │ 1.1         │
+│ 3       │ 4  │ 'M012' │ 2.2         │
+└─────────┴────┴────────┴─────────────┘
+
+Conexión cerrada.
