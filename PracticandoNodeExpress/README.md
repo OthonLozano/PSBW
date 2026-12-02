@@ -98,3 +98,57 @@ Capturas en `evidencias/ejercicio03/`.
 **Dificultad:** reportar juntos los errores de ambos campos. Si se respondía al detectar el primer error, el segundo nunca se informaba. Se resolvió revisando los dos campos antes de responder y acumulando los motivos en un arreglo.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y los casos de prueba. Lo que incorporé y cómo funciona: una sola función, `obtenerMotivoCoordenada`, valida cualquiera de los dos campos recibiendo su nombre y su límite (90 o 180); el middleware decide entre responder 400 o llamar a `next()`. Revisé el código y comprobé cada caso en Postman.
+
+## Ejercicio 4 · Router y manejo centralizado de errores
+
+**Archivos:**
+- `ejercicio04/app.js`: arranque del servidor, respuesta 404 y middleware central de errores.
+- `ejercicio04/rutas/operaciones.js`: `express.Router` con las operaciones.
+- `ejercicio04/errores.js`: clase `ErrorHttp`.
+
+**Ejecución:** `node ejercicio04/app.js`
+**Prueba del error 500:** `SIMULAR_FALLO=1 node ejercicio04/app.js`
+**Puerto:** 3004 · **Base de datos:** no aplica
+
+**Recibe:**
+- `GET /api/operaciones/division?a=...&b=...`
+- `GET /api/operaciones/raiz?valor=...`
+
+**Devuelve:**
+
+| Código | Situación |
+|---|---|
+| 200 | Cálculo correcto: `{"resultado":...}` |
+| 400 | Parámetro ausente, vacío, repetido, no numérico o no finito |
+| 422 | Operación no permitida: división entre cero o raíz de un número negativo |
+| 404 | Ruta inexistente |
+| 500 | Error inesperado, con el mensaje genérico `"Error interno del servidor"` |
+
+Todos los errores tienen la forma `{"error":"mensaje"}`.
+
+**Funcionamiento y decisiones:**
+- Las rutas no construyen respuestas de error: lanzan un `ErrorHttp` con su código y su mensaje. En Express 5, un error lanzado dentro de un manejador llega automáticamente al middleware central de cuatro parámetros, que es el único lugar donde se responden los errores.
+- `leerNumero` valida cualquier parámetro. Cuando un parámetro se repite, Express lo entrega como arreglo y se rechaza. Además, una expresión regular solo admite números decimales, para que `Number()` no acepte entradas como `0x10` o `Infinity`.
+- Cualquier error que no sea `ErrorHttp` responde 500 con un mensaje genérico; el detalle solo se registra en la consola del servidor.
+- La ruta `/fallo-simulado` existe únicamente cuando el servidor se inicia con `SIMULAR_FALLO=1`, y sirve solo para demostrar la respuesta 500. En la ejecución normal responde 404.
+
+**Pruebas (Postman, carpeta Ejercicio04):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| División 12/3 | `division?a=12&b=3` | 200, `resultado: 4` | Coincide |
+| Raíz de 81 | `raiz?valor=81` | 200, `resultado: 9` | Coincide |
+| Falta un parámetro | `division?a=12` | 400 | Coincide |
+| Parámetro vacío | `division?a=&b=3` | 400 | Coincide |
+| Parámetro repetido | `division?a=12&a=5&b=3` | 400 | Coincide |
+| No numérico | `division?a=abc&b=3` | 400 | Coincide |
+| División entre cero | `division?a=12&b=0` | 422 | Coincide |
+| Raíz de negativo | `raiz?valor=-4` | 422 | Coincide |
+| Ruta inexistente | `potencia?a=2` | 404 | Coincide |
+| Error inesperado | `fallo-simulado`, con `SIMULAR_FALLO=1` | 500 genérico | Coincide |
+
+Capturas de Postman y de la terminal en `evidencias/ejercicio04/`.
+
+**Dificultad:** demostrar el error 500 sin dejar una ruta de fallo activa en la aplicación normal. Se resolvió registrando esa ruta solo cuando existe la variable de entorno `SIMULAR_FALLO=1`.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base, la estructura en tres archivos y los casos de prueba. Lo que incorporé y cómo funciona: la clase `ErrorHttp` transporta el código HTTP; la función `leerNumero` centraliza la validación de los query params; y el middleware central traduce cualquier error a una respuesta JSON, distinguiendo los errores controlados del 500 genérico. Revisé el código y comprobé cada caso en Postman.
