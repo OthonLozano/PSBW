@@ -66,3 +66,35 @@ Capturas en `evidencias/ejercicio02/`.
 **Dificultad:** distinguir entre un límite ausente y un límite enviado con un valor inválido. Revisar solo si el valor es `undefined` habría permitido confundir ambos casos; se resolvió con `Object.hasOwn`, que comprueba si la propiedad existe en el cuerpo.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y los casos de prueba. Lo que incorporé y cómo funciona: `esNumeroFinito` combina `typeof` y `Number.isFinite`; primero se acumulan los errores de todo el arreglo y de los límites, después se comparan los límites entre sí, y al final se filtra y se calculan las estadísticas con `calcularEstadisticas`, que devuelve valores `null` cuando el arreglo filtrado está vacío. Revisé el código y comprobé cada caso en Postman.
+
+## Ejercicio 3 · Validaciones mediante middleware
+
+**Archivo:** `ejercicio03/app.js`
+**Ejecución:** `node ejercicio03/app.js`
+**Puerto:** 3003 · **Base de datos:** no aplica
+
+**Recibe:** `POST /api/coordenadas` con `{"latitud":...,"longitud":...}`.
+**Devuelve:**
+- 200 con `{"valida":true,"coordenadas":{"latitud":...,"longitud":...}}` si los datos son correctos.
+- 400 con `errores`, un arreglo de objetos `{campo, motivo}`, si hay datos inválidos; los errores de ambos campos se reportan juntos.
+
+**Validaciones:** ambos campos son obligatorios y deben ser de tipo `number` y finitos; no se convierten cadenas. La latitud debe estar entre -90 y 90 y la longitud entre -180 y 180, con los extremos incluidos.
+
+**Funcionamiento del middleware:** `validarCoordenadas` se coloca entre la ruta y su manejador (`app.post(ruta, validarCoordenadas, manejador)`). Revisa ambos campos con `obtenerMotivoCoordenada`, acumula los errores y, si existen, responde 400 sin llamar a `next()`, por lo que el manejador de éxito no se ejecuta. Solo con datos válidos llama a `next()` y la ruta responde 200.
+
+**Pruebas (Postman, carpeta Ejercicio03):**
+
+| Caso | Entrada | Esperado | Obtenido |
+|---|---|---|---|
+| Caso válido | `{"latitud":19.18,"longitud":-96.14}` | 200, `valida: true` | Coincide |
+| Extremos | `{"latitud":90,"longitud":-180}` | 200 | Coincide |
+| Extremos opuestos | `{"latitud":-90,"longitud":180}` | 200 | Coincide |
+| Errores en ambos campos | `{"latitud":"19.18","longitud":200}` | 400, dos errores | Coincide |
+| Campos faltantes | `{}` | 400, ambos obligatorios | Coincide |
+| Fuera de rango y null | `{"latitud":90.5,"longitud":null}` | 400, dos errores | Coincide |
+
+Capturas en `evidencias/ejercicio03/`.
+
+**Dificultad:** reportar juntos los errores de ambos campos. Si se respondía al detectar el primer error, el segundo nunca se informaba. Se resolvió revisando los dos campos antes de responder y acumulando los motivos en un arreglo.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y los casos de prueba. Lo que incorporé y cómo funciona: una sola función, `obtenerMotivoCoordenada`, valida cualquiera de los dos campos recibiendo su nombre y su límite (90 o 180); el middleware decide entre responder 400 o llamar a `next()`. Revisé el código y comprobé cada caso en Postman.
