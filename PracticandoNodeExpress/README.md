@@ -347,3 +347,38 @@ Las restricciones se aplican con `NOT NULL`, `UNIQUE`, `CHECK` y `REFERENCES`.
 **Dificultad:** provocar un error real de SQLite3 sin eliminar ni alterar la base. Se resolvió con una copia de prueba y la variable `RUTA_BASE`, de modo que la configuración normal no cambia.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base, el script de la copia de prueba y los casos de prueba. Lo que incorporé y cómo funciona: las funciones `leerTexto`, `leerNumero` y `leerEntero` convierten y validan los query params y acumulan sus errores; `buscarRegistros` arma el `WHERE` con parámetros y ejecuta el conteo y la consulta paginada; el middleware de errores convierte cualquier fallo de SQLite3 en un 500 genérico. Revisé el código y comprobé cada caso en Postman.
+
+## Ejercicio 10 · Corrección de una API defectuosa
+
+**Archivos:**
+- `ejercicio10/app_defectuosa.cjs`: original, sin cambios.
+- `ejercicio10/app.cjs`: versión corregida.
+- `ejercicio10/schema.sql` y `ejercicio10/init.cjs`: preparación.
+
+**Preparación:** `node ejercicio10/init.cjs`
+**Ejecución:** `node ejercicio10/app.cjs`
+**Puerto:** 3010, en `127.0.0.1` · **Base de datos:** `ejercicio10/etiquetas.sqlite`
+
+**Rutas conservadas:** `GET /api/etiquetas?buscar=...`, `POST /api/etiquetas`, `PATCH /api/etiquetas/:id` y `DELETE /api/etiquetas/:id`.
+
+**Reglas de entrada y error:**
+- `nombre` debe ser texto no vacío después de `trim`, y los ids deben ser enteros positivos. Con datos inválidos se responde 400.
+- Se mantiene la restricción `UNIQUE` de `nombre`: un nombre repetido devuelve 409, sin anunciar éxito ni detener el servidor.
+- Una ruta inexistente devuelve 404 en JSON y un error inesperado devuelve 500 con un mensaje genérico.
+
+**Correcciones y pruebas vinculadas:**
+
+| # | Falla en `app_defectuosa.cjs` | Corrección en `app.cjs` | Prueba «antes» | Prueba «después» |
+|---|---|---|---|---|
+| 1 | La búsqueda concatenaba el texto en el SQL; una comilla rompía la consulta | `LIKE ? ESCAPE '\'` con parámetro; además se escapan `%` y `_` | A4: el servidor se cae con `D'Angelo` | 02: 200, encuentra `D'Angelo` |
+| 2 | POST respondía 201 antes de conocer el resultado del INSERT | Se espera el INSERT con `await` y se responde una sola vez: 201 con `{id, nombre}`, o 409 si el nombre está repetido | A1: 201 falso con un nombre repetido | 01: 201 con id · 03: 409 |
+| 3 | PATCH y DELETE anunciaban éxito aunque el id no existiera | Se revisa `this.changes`: 0 filas → 404; PATCH exitoso → 200; DELETE exitoso → 204 sin cuerpo | A2: 200 falso · A3: 204 falso | 04 y 05: 404 · 09: 200 · 11: 204 |
+| 4 | Un `throw err` dentro de un callback terminaba el proceso o dejaba la petición sin respuesta | Las operaciones de SQLite se envuelven en promesas y las rutas `async` envían los errores al middleware central, que siempre responde JSON | A4: el proceso termina | 08: después de varios errores, una petición válida responde 200 |
+
+**Pruebas adicionales:** nombre vacío (06) → 400; id `abc` (07) → 400; PATCH a un nombre existente (10) → 409; ruta inexistente (12) → 404 en JSON.
+
+Capturas del «antes» y del «después» en `evidencias/ejercicio10/`. Los datos de `schema.sql` no se modificaron para ocultar ninguna falla; para repetir las pruebas se borra solo `etiquetas.sqlite` (archivo generado) y se ejecuta de nuevo `init.cjs`.
+
+**Dificultad:** demostrar las fallas originales sin alterar los datos. Se eligieron pruebas del «antes» que no modifican la base (un nombre repetido, ids inexistentes y la búsqueda con comilla), y se ejecutaron en orden, dejando al final la que detiene el servidor.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para identificar las fallas, generar la versión corregida y diseñar las pruebas. Lo que incorporé y cómo funciona: la clase `ErrorHttp` y el middleware central concentran todas las respuestas de error; `ejecutar` y `consultarTodos` convierten los callbacks de SQLite en promesas; `leerNombre` y `leerId` validan las entradas; y `esNombreRepetido` traduce la violación de `UNIQUE` a 409. Revisé el código y comprobé cada caso en Postman.
