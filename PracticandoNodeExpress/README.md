@@ -292,3 +292,58 @@ Las restricciones se aplican con `NOT NULL`, `UNIQUE`, `CHECK` y `REFERENCES`.
 **Dificultad:** evitar duplicados al volver a ejecutar el script sin usar `INSERT OR IGNORE`, que también ignoraría errores de validación como `CHECK`. Se resolvió con `ON CONFLICT(id) DO NOTHING`, que solo omite la fila cuando el id ya existe.
 
 **Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base y el script de demostración. Lo que incorporé y cómo funciona: la activación y verificación de `PRAGMA foreign_keys`, el modelo con sus restricciones, la carga idempotente y la consulta agregada con `LEFT JOIN`. Revisé el código y comprobé las dos ejecuciones en la terminal.
+
+## Ejercicio 9 · API con filtros combinados y SQLite3
+
+**Archivos:**
+- `ejercicio09/app.js`: servidor, ruta y validación de query params.
+- `ejercicio09/consultas.js`: módulo con el SQL (`buscarRegistros`).
+- `ejercicio09/crear_copia_error.js`: copia de prueba para demostrar el 500.
+
+**Preparación:** `node material_apoyo/preparar.cjs 09 ejercicio09/registros.sqlite`
+**Ejecución:** `node ejercicio09/app.js`
+**Puerto:** 3009 · **Base de datos:** `ejercicio09/registros.sqlite` (solo lectura; se puede cambiar con la variable `RUTA_BASE`)
+
+**Recibe:** `GET /api/registros` con los query params opcionales `estacion`, `minimo`, `maximo`, `pagina` y `limite`.
+**Devuelve:**
+
+| Código | Situación |
+|---|---|
+| 200 | `{total, pagina, limite, datos}`, ordenado por id ascendente |
+| 400 | `{errores:[...]}` con todos los parámetros inválidos, o límites invertidos |
+| 404 | Ruta inexistente |
+| 500 | Error de SQLite3, con un mensaje genérico; no expone SQL ni rutas internas |
+
+**Validaciones:**
+- Todos los query params llegan como texto. Un valor vacío o repetido (Express lo entrega como arreglo) se rechaza.
+- `minimo` y `maximo` deben ser numéricos y finitos (expresión regular más `Number.isFinite`), y `minimo` no puede ser mayor que `maximo`.
+- `pagina` y `limite` deben ser enteros; los valores predeterminados son 1 y 5, la página mínima es 1 y el límite va de 1 a 20.
+
+**Funcionamiento:**
+- La ruta solo valida y convierte; el SQL vive en `consultas.js`.
+- `estacion` usa `= ? COLLATE NOCASE`, que compara el nombre completo sin distinguir mayúsculas en A-Z. Los límites usan `>=` y `<=` (inclusivos). Solo se agregan los filtros presentes, combinados con `AND` y siempre con parámetros.
+- Una consulta `COUNT(*)` obtiene el total y otra la página con `ORDER BY id ASC LIMIT ? OFFSET ?`. Fuera del rango, `datos` es `[]` y `total` se conserva.
+- La ruta es `async` y responde después del `await`. Si SQLite3 falla, Express 5 envía el error al middleware de errores, que registra el detalle en la consola y responde 500 genérico.
+
+**Pruebas (Postman, carpeta Ejercicio09):**
+
+| Caso | Query params | Esperado | Obtenido |
+|---|---|---|---|
+| Ejemplo del PDF | `estacion=Norte&minimo=12&maximo=20&pagina=1&limite=2` | 200; total 3; ids 1 y 4 | Coincide |
+| Segunda página | igual, con `pagina=2` | 200; solo id 7 | Coincide |
+| Sin distinguir mayúsculas | `estacion=norte&minimo=12&maximo=20` | 200; total 3 | Coincide |
+| Sin coincidencias | `estacion=Oeste` | 200; total 0; `datos: []` | Coincide |
+| Página fuera del rango | `...&pagina=5&limite=2` | 200; total 3; `datos: []` | Coincide |
+| Límites invertidos | `minimo=25&maximo=10` | 400 | Coincide |
+| Paginación fuera de rango | `pagina=0&limite=50` | 400; dos errores | Coincide |
+| Paginación no entera | `pagina=abc&limite=2.5` | 400; dos errores | Coincide |
+| Vacío y repetido | `minimo=&maximo=10&maximo=20` | 400; dos errores | Coincide |
+| Sin filtros | (ninguno) | 200; total 15; ids 1 a 5 | Coincide |
+| Error controlado | copia sin la tabla `registros` | 500 genérico | Coincide |
+| Configuración restablecida | ejemplo del PDF con la base original | 200; total 3 | Coincide |
+
+**Demostración del error 500:** `node ejercicio09/crear_copia_error.js` crea `registros_prueba_error.sqlite`, una copia sin la tabla `registros`. Después se arranca con `RUTA_BASE=ejercicio09/registros_prueba_error.sqlite node ejercicio09/app.js`. La consulta falla con `no such table`, y la API responde 500 sin exponer el detalle. Para restablecer, se vuelve a arrancar sin la variable. La base original nunca se modifica ni se elimina.
+
+**Dificultad:** provocar un error real de SQLite3 sin eliminar ni alterar la base. Se resolvió con una copia de prueba y la variable `RUTA_BASE`, de modo que la configuración normal no cambia.
+
+**Uso de IA:** sí. Se utilizó Claude (Anthropic) para generar el código base, el script de la copia de prueba y los casos de prueba. Lo que incorporé y cómo funciona: las funciones `leerTexto`, `leerNumero` y `leerEntero` convierten y validan los query params y acumulan sus errores; `buscarRegistros` arma el `WHERE` con parámetros y ejecuta el conteo y la consulta paginada; el middleware de errores convierte cualquier fallo de SQLite3 en un 500 genérico. Revisé el código y comprobé cada caso en Postman.
