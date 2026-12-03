@@ -1,5 +1,92 @@
 # Practicando Node, Express y SQLite3
 
+Tarea 3 de Programación de Sistemas Basados en Web (PSBW). Diez ejercicios independientes de API con Express 5, middleware, manejo de errores, consultas y persistencia con SQLite3.
+
+**Autor:** Othon Lozano Vidal
+
+## Requisitos
+
+| Herramienta | Versión utilizada |
+|---|---|
+| Node.js | 24.11.1 |
+| Express | 5 (`express@5`) |
+| sqlite3 | 5 (`sqlite3@5`) |
+| Postman Desktop | Para los ejercicios 1, 2, 3, 4, 9 y 10 |
+
+No se necesita un servidor de base de datos. El proyecto usa **CommonJS** (`"type": "commonjs"`).
+
+## Estructura
+
+```
+PracticandoNodeExpress/
+├── ejercicio01/ … ejercicio10/   Código de cada ejercicio
+├── material_apoyo/                Datos iniciales y preparador (Material_Apoyo_Tarea3.zip)
+├── evidencias/                    Capturas, salidas de terminal y colección de Postman
+├── package.json
+├── package-lock.json
+├── .gitignore                     Excluye node_modules y las bases .sqlite generadas
+└── README.md
+```
+
+## Instalación
+
+Todos los comandos se ejecutan desde la carpeta `PracticandoNodeExpress`:
+
+```bash
+npm install
+```
+
+## Preparación de las bases de datos
+
+Las bases `.sqlite` no se suben al repositorio porque se recrean con estos comandos:
+
+```bash
+node material_apoyo/preparar.cjs 05 ejercicio05/muestras.sqlite
+node material_apoyo/preparar.cjs 06 ejercicio06/observaciones.sqlite
+node material_apoyo/preparar.cjs 07 ejercicio07/paquetes.sqlite
+node material_apoyo/preparar.cjs 09 ejercicio09/registros.sqlite
+node ejercicio10/init.cjs
+```
+
+La base del ejercicio 8 la crea su propio script al ejecutarse.
+
+## Resumen de ejecución
+
+| Ejercicio | Tipo | Comando | Puerto | Base de datos |
+|---|---|---|---|---|
+| 1 · Duraciones por lote | Express | `node ejercicio01/app.js` | 3001 | — |
+| 2 · Estadísticas con filtros | Express | `node ejercicio02/app.js` | 3002 | — |
+| 3 · Middleware de validación | Express | `node ejercicio03/app.js` | 3003 | — |
+| 4 · Router y errores | Express | `node ejercicio04/app.js` | 3004 | — |
+| 5 · Transacción | SQLite | `node ejercicio05/demo.js` | — | `ejercicio05/muestras.sqlite` |
+| 6 · Filtros y paginación | SQLite | `node ejercicio06/demo.js` | — | `ejercicio06/observaciones.sqlite` |
+| 7 · Actualización condicionada | SQLite | `node ejercicio07/demo.js` | — | `ejercicio07/paquetes.sqlite` |
+| 8 · Relaciones y agregación | SQLite | `node ejercicio08/demo.js` | — | `ejercicio08/constelaciones.sqlite` |
+| 9 · API con SQLite | Express + SQLite | `node ejercicio09/app.js` | 3009 | `ejercicio09/registros.sqlite` |
+| 10 · API corregida | Express + SQLite | `node ejercicio10/app.cjs` | 3010 (`127.0.0.1`) | `ejercicio10/etiquetas.sqlite` |
+
+## Cómo repetir las pruebas
+
+- **Ejercicios con Express (1, 2, 3, 4, 9 y 10):** se inicia el servidor y se importa en Postman la colección `evidencias/PracticandoNodeExpress.postman_collection.json` (File → Import), que tiene una carpeta por ejercicio con todas las peticiones. Cada sección indica la entrada, el resultado esperado y el obtenido.
+- **Ejercicios 5 y 7 (modifican la base):** como el preparador no sobrescribe archivos, para repetir desde el estado inicial se prepara una base con otro nombre y se pasa su ruta al script. Por ejemplo:
+  ```bash
+  node material_apoyo/preparar.cjs 05 ejercicio05/muestras_prueba2.sqlite
+  node ejercicio05/demo.js ejercicio05/muestras_prueba2.sqlite
+  ```
+- **Ejercicios 6 y 8:** se pueden ejecutar las veces que se quiera; el 6 solo lee y el 8 no duplica datos.
+- **Ejercicio 10:** para volver al estado inicial se borra solo la base generada y se ejecuta de nuevo `node ejercicio10/init.cjs`.
+
+## Reglas comunes aplicadas
+
+- Todas las consultas usan parámetros (`?`); no hay concatenación de valores en el SQL.
+- Cada petición recibe una sola respuesta, y solo después de terminar la operación.
+- Las API responden JSON, salvo los 204. Los números del cuerpo deben ser de tipo `number` y finitos; no se aceptan cadenas numéricas.
+- En los query params se rechazan valores vacíos, repetidos, no numéricos o no finitos cuando se espera un número.
+
+## Declaración general de uso de IA
+
+Se utilizó Claude (Anthropic) como apoyo en toda la tarea: para interpretar el enunciado, generar el código base de cada ejercicio, diseñar los casos de prueba y redactar la documentación. Revisé el código, ejecuté cada ejercicio y comprobé todos los casos en Postman o en la terminal; las evidencias corresponden a mis propias ejecuciones. En la sección de cada ejercicio se detalla qué se solicitó, qué se incorporó y cómo funciona.
+
 ## Ejercicio 1 · Conversión de duraciones por lote
 
 **Archivo:** `ejercicio01/app.js`
